@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERRAND | On-Demand Services</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-functions-compat.js"></script>
+    
+    <!-- Tailwind & Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Payment Library (For M-Pesa) -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            dark: '#1E3A8A',
+                            light: '#3B82F6',
+                            accent: '#10B981',
+                            accentHover: '#059669',
+                            bg: '#F3F4F6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(10px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        
+        /* Notification animations */
+        .notification-badge {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-brand-bg text-gray-800 antialiased h-screen overflow-hidden flex flex-col">
+
+    <!-- Auth Modal (Shown First) -->
+    <div id="auth-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900 bg-opacity-90 fade-in">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-brand-accent rounded-2xl flex items-center justify-center text-white font-bold text-2xl mx-auto mb-4">E</div>
+                <h2 class="text-2xl font-bold text-gray-900">Welcome to ERRAND</h2>
+                <p class="text-gray-500 mt-2">Sign in to continue</p>
+            </div>
+            
+            <div class="space-y-4">
+                <button onclick="auth.signIn('client')" class="w-full bg-brand-dark hover:bg-blue-900 text-white px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
+                    <i class="fa-solid fa-user"></i>
+                    Continue as Client
+                </button>
+                
+                <button onclick="auth.signIn('runner')" class="w-full bg-white border-2 border-brand-dark text-brand-dark hover:bg-blue-50 px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
+                    <i class="fa-solid fa-person-running"></i>
+                    Continue as Runner
+                </button>
+                
+                <button onclick="auth.signIn('admin')" class="w-full bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
+                    <i class="fa-solid fa-shield"></i>
+                    Admin Access
+                </button>
+            </div>
+            
+            <div class="mt-6 text-center text-sm text-gray-500">
+                <p>By continuing, you agree to our Terms & Privacy Policy</p>
+            </div>
+        </div>
+    </div>
+
+    <nav id="main-nav" class="hidden bg-brand-dark text-white shadow-lg z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 bg-brand-accent rounded-lg flex items-center justify-center text-white font-bold">E</div>
+                    <span class="font-bold text-xl tracking-tight">ERRAND</span>
+                </div>
+                <div class="hidden md:flex space-x-4 bg-blue-900 p-1 rounded-lg">
+                    <button onclick="router.navigate('client')" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Client View</button>
+                    <button onclick="router.navigate('runner')" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Runner View</button>
+                    <button onclick="router.navigate('admin')" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Admin View</button>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button onclick="notifications.show()" class="relative p-1 text-gray-300 hover:text-white">
+                        <i class="fa-solid fa-bell"></i>
+                        <span id="notification-badge" class="hidden absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-xs flex items-center justify-center">3</span>
+                    </button>
+                    <button onclick="auth.signOut()" class="text-sm text-gray-300 hover:text-white">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main id="app-container" class="hidden flex-1 overflow-y-auto p-4 sm:p-6 relative">
+        <!-- Views will be dynamically loaded here -->
+    </main>
+
+    <!-- Notification Panel -->
+    <div id="notification-panel" class="hidden fixed top-20 right-4 w-80 bg-white rounded-2xl shadow-2xl z-50 border border-gray-100">
+        <div class="p-4 border-b border-gray-100">
+            <div class="flex justify-between items-center">
+                <h3 class="font-bold text-gray-900">Notifications</h3>
+                <button onclick="notifications.hide()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+        </div>
+        <div id="notification-list" class="p-2 max-h-96 overflow-y-auto">
+            <!-- Notifications will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Chat panel and other modals remain similar but will be enhanced -->
+    <div id="chat-panel" class="hidden fixed inset-y-0 right-0 w-full md:w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50 flex flex-col">
+        <!-- Chat implementation -->
+    </div>
+
+    <script>
+        // ==================== CONFIGURATION ====================
+       const firebaseConfig = {
+  apiKey: "AIzaSyDyXa3jDRhJYbpxc0xF_xcBZ-eZG7Ru5Cw",
+  authDomain: "petty-cash-mng-2.firebaseapp.com",
+  projectId: "petty-cash-mng-2",
+  storageBucket: "petty-cash-mng-2.firebasestorage.app",
+  messagingSenderId: "594339453480",
+  appId: "1:594339453480:web:1ea90d467a232cac68f31d"
+};
+
+        // ==================== FIREBASE INITIALIZATION ====================
+        let db, auth, functions;
+        
+        try {
+            firebase.initializeApp(CONFIG.firebase);
+            db = firebase.firestore();
+            auth = firebase.auth();
+            functions = firebase.functions();
+        } catch (error) {
+            console.error("Firebase initialization error:", error);
+        }
+
+        // ==================== AUTHENTICATION MODULE ====================
+        const authModule = {
+            currentUser: null,
+            userType: null,
+
+            async signIn(type) {
+                try {
+                    // For demo, we'll use anonymous auth. In production, implement:
+                    // 1. Google/Facebook OAuth
+                    // 2. Email/Password
+                    // 3. Phone auth for Kenya
+                    
+                    const credential = await auth.signInAnonymously();
+                    this.currentUser = credential.user;
+                    this.userType = type;
+                    
+                    // Create/Update user profile in Firestore
+                    await db.collection('users').doc(this.currentUser.uid).set({
+                        uid: this.currentUser.uid,
+                        type: type,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+
+                    this.showApp();
+                } catch (error) {
+                    console.error("Sign in error:", error);
+                    alert("Authentication failed. Please try again.");
+                }
+            },
+
+            async signOut() {
+                try {
+                    await auth.signOut();
+                    this.currentUser = null;
+                    this.userType = null;
+                    this.showAuth();
+                } catch (error) {
+                    console.error("Sign out error:", error);
+                }
+            },
+
+            showAuth() {
+                document.getElementById('auth-modal').classList.remove('hidden');
+                document.getElementById('main-nav').classList.add('hidden');
+                document.getElementById('app-container').classList.add('hidden');
+            },
+
+            showApp() {
+                document.getElementById('auth-modal').classList.add('hidden');
+                document.getElementById('main-nav').classList.remove('hidden');
+                document.getElementById('app-container').classList.remove('hidden');
+                
+                // Load appropriate view based on user type
+                router.navigate(this.userType);
+            },
+
+            async getCurrentUserProfile() {
+                if (!this.currentUser) return null;
+                
+                const doc = await db.collection('users').doc(this.currentUser.uid).get();
+                return doc.exists ? doc.data() : null;
+            }
+        };
+
+        // ==================== FIREBASE DATA MODULE ====================
+        const dataModule = {
+            // Errands Collection
+            async createErrand(errandData) {
+                try {
+                    const userProfile = await authModule.getCurrentUserProfile();
+                    
+                    const errandRef = await db.collection('errands').add({
+                        ...errandData,
+                        clientId: authModule.currentUser.uid,
+                        clientName: userProfile?.name || 'Anonymous',
+                        status: 'pending',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        bids: [],
+                        assignedRunner: null
+                    });
+                    
+                    return errandRef.id;
+                } catch (error) {
+                    console.error("Create errand error:", error);
+                    throw error;
+                }
+            },
+
+            async getErrands(filters = {}) {
+                let query = db.collection('errands');
+                
+                // Apply filters
+                if (filters.status) {
+                    query = query.where('status', '==', filters.status);
+                }
+                
+                if (filters.clientId) {
+                    query = query.where('clientId', '==', filters.clientId);
+                }
+                
+                const snapshot = await query.orderBy('createdAt', 'desc').get();
+                return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            },
+
+            // Bids Collection
+            async createBid(errandId, bidData) {
+                try {
+                    const userProfile = await authModule.getCurrentUserProfile();
+                    
+                    const bidRef = await db.collection('bids').add({
+                        ...bidData,
+                        errandId: errandId,
+                        runnerId: authModule.currentUser.uid,
+                        runnerName: userProfile?.name || 'Anonymous',
+                        status: 'pending',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    
+                    // Update errand with bid reference
+                    await db.collection('errands').doc(errandId).update({
+                        bids: firebase.firestore.FieldValue.arrayUnion(bidRef.id)
+                    });
+                    
+                    return bidRef.id;
+                } catch (error) {
+                    console.error("Create bid error:", error);
+                    throw error;
+                }
+            },
+
+            async getBidsForErrand(errandId) {
+                const snapshot = await db.collection('bids')
+                    .where('errandId', '==', errandId)
+                    .where('status', '==', 'pending')
+                    .orderBy('amount')
+                    .get();
+                
+                return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            },
+
+            // Accept Bid and Create Payment
+            async acceptBid(bidId, errandId) {
+                try {
+                    // Update bid status
+                    await db.collection('bids').doc(bidId).update({
+                        status: 'accepted',
+                        acceptedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    
+                    // Update errand status
+                    await db.collection('errands').doc(errandId).update({
+                        status: 'in_progress',
+                        assignedRunner: bidId,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    
+                    // Create payment record
+                    const paymentRef = await db.collection('payments').add({
+                        errandId: errandId,
+                        bidId: bidId,
+                        amount: (await db.collection('bids').doc(bidId).get()).data().amount,
+                        status: 'pending_payment',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    
+                    return paymentRef.id;
+                } catch (error) {
+                    console.error("Accept bid error:", error);
+                    throw error;
+                }
+            }
+        };
+
+        // ==================== PAYMENT MODULE (M-PESA) ====================
+        const paymentModule = {
+            async initiateSTKPush(phoneNumber, amount, errandId) {
+                try {
+                    // Call Firebase Cloud Function for M-Pesa
+                    const mpesaFunction = functions.httpsCallable('initiateMpesaPayment');
+                    const result = await mpesaFunction({
+                        phoneNumber: phoneNumber.replace(/\D/g, '').slice(-9),
+                        amount: amount,
+                        accountReference: `ERRAND-${errandId}`,
+                        transactionDesc: `Payment for Errand #${errandId}`
+                    });
+                    
+                    return result.data;
+                } catch (error) {
+                    console.error("MPesa payment error:", error);
+                    throw error;
+                }
+            },
+
+            async verifyPayment(checkoutRequestId) {
+                try {
+                    const verifyFunction = functions.httpsCallable('verifyMpesaPayment');
+                    const result = await verifyFunction({
+                        checkoutRequestId: checkoutRequestId
+                    });
+                    
+                    return result.data;
+                } catch (error) {
+                    console.error("Payment verification error:", error);
+                    throw error;
+                }
+            }
+        };
+
+        // ==================== ROUTER MODULE ====================
+        const router = {
+            currentView: null,
+            
+            async navigate(view) {
+                this.currentView = view;
+                
+                // Clear current view
+                document.getElementById('app-container').innerHTML = '';
+                
+                // Load view based on user type and permissions
+                switch(view) {
+                    case 'client':
+                        await this.loadClientView();
+                        break;
+                    case 'runner':
+                        await this.loadRunnerView();
+                        break;
+                    case 'admin':
+                        await this.loadAdminView();
+                        break;
+                    default:
+                        await this.loadClientView();
+                }
+            },
+            
+            async loadClientView() {
+                const errands = await dataModule.getErrands({ 
+                    clientId: authModule.currentUser.uid 
+                });
+                
+                const viewHTML = `
+                    <section class="fade-in max-w-7xl mx-auto space-y-6">
+                        <header class="flex justify-between items-end">
+                            <div>
+                                <h1 class="text-2xl font-bold text-gray-900">Good Morning, User</h1>
+                                <p class="text-gray-500">Need something done today?</p>
+                            </div>
+                            <button onclick="ui.openErrandModal()" class="bg-brand-dark hover:bg-blue-900 text-white px-6 py-3 rounded-2xl shadow-lg flex items-center gap-2 transition transform hover:scale-105">
+                                <i class="fa-solid fa-plus"></i> Post Errand
+                            </button>
+                        </header>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                <div class="text-gray-500 text-sm font-medium">Active Errands</div>
+                                <div class="text-3xl font-bold text-brand-dark mt-2">
+                                    ${errands.filter(e => e.status === 'in_progress').length}
+                                </div>
+                            </div>
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                <div class="text-gray-500 text-sm font-medium">Pending Bids</div>
+                                <div class="text-3xl font-bold text-brand-accent mt-2" id="pending-bids-count">
+                                    Loading...
+                                </div>
+                            </div>
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                <div class="text-gray-500 text-sm font-medium">Total Spent</div>
+                                <div class="text-3xl font-bold text-gray-900 mt-2" id="total-spent">
+                                    Loading...
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div class="lg:col-span-2 space-y-4">
+                                <h2 class="text-lg font-semibold text-gray-800">Your Errands</h2>
+                                <div id="client-errand-list" class="space-y-4">
+                                    ${errands.map(errand => `
+                                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                                            <div class="flex justify-between items-start">
+                                                <div>
+                                                    <h3 class="font-bold text-gray-800">${errand.title}</h3>
+                                                    <p class="text-sm text-gray-500">${errand.description || 'No description'}</p>
+                                                    <p class="text-xs text-gray-400 mt-2">
+                                                        <i class="fa-solid fa-location-dot"></i> ${errand.location}
+                                                        • KES ${errand.budget}
+                                                        • ${errand.category}
+                                                    </p>
+                                                </div>
+                                                <span class="px-3 py-1 rounded-full text-xs font-medium ${this.getStatusColor(errand.status)}">
+                                                    ${errand.status}
+                                                </span>
+                                            </div>
+                                            <div class="mt-4 flex justify-end space-x-2">
+                                                ${errand.status === 'pending' ? `
+                                                    <button onclick="ui.viewBids('${errand.id}')" class="text-sm text-brand-dark hover:underline">
+                                                        View Bids (${errand.bids?.length || 0})
+                                                    </button>
+                                                ` : ''}
+                                                ${errand.status === 'in_progress' ? `
+                                                    <button onclick="ui.openChat('${errand.assignedRunner}')" class="text-sm bg-brand-accent text-white px-4 py-2 rounded-lg">
+                                                        Chat with Runner
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-fit">
+                                <h2 class="text-lg font-semibold text-gray-800 mb-4">Recent Activity</h2>
+                                <div id="client-activity">
+                                    <!-- Activity will be loaded dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                `;
+                
+                document.getElementById('app-container').innerHTML = viewHTML;
+                await this.loadClientStats();
+            },
+            
+            async loadRunnerView() {
+                const errands = await dataModule.getErrands({ status: 'pending' });
+                
+                const viewHTML = `
+                    <section class="fade-in max-w-5xl mx-auto space-y-6">
+                        <header class="flex justify-between items-center">
+                            <div>
+                                <h1 class="text-2xl font-bold text-gray-900">Runner Portal</h1>
+                                <p class="text-gray-500">Find jobs near Nairobi, Kenya</p>
+                            </div>
+                            <div class="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium">
+                                Status: <span class="font-bold">Online</span>
+                            </div>
+                        </header>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            ${errands.map(errand => `
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <div class="flex justify-between items-start mb-4">
+                                        <span class="bg-blue-100 text-brand-dark px-2 py-1 rounded text-xs font-semibold">
+                                            ${errand.category}
+                                        </span>
+                                        <span class="text-gray-400 text-xs">2km away</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-gray-900 mb-2">${errand.title}</h3>
+                                    <p class="text-gray-500 text-sm mb-4">${errand.description?.substring(0, 100)}...</p>
+                                    
+                                    <div class="border-t border-gray-100 pt-4">
+                                        <div class="flex justify-between items-center">
+                                            <div>
+                                                <p class="text-xs text-gray-400">Budget</p>
+                                                <p class="text-lg font-bold text-brand-dark">KES ${errand.budget}</p>
+                                            </div>
+                                            <button onclick="ui.bidOnErrand('${errand.id}')" 
+                                                    class="bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-900">
+                                                Place Bid
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+                `;
+                
+                document.getElementById('app-container').innerHTML = viewHTML;
+            },
+            
+            getStatusColor(status) {
+                const colors = {
+                    'pending': 'bg-yellow-100 text-yellow-700',
+                    'in_progress': 'bg-green-100 text-green-700',
+                    'completed': 'bg-blue-100 text-blue-700',
+                    'cancelled': 'bg-red-100 text-red-700'
+                };
+                return colors[status] || 'bg-gray-100 text-gray-700';
+            },
+            
+            async loadClientStats() {
+                // Implement stats loading logic
+            }
+        };
+
+        // ==================== UI MODULE ====================
+        const ui = {
+            async openErrandModal() {
+                // Implement errand modal
+            },
+            
+            async bidOnErrand(errandId) {
+                const amount = prompt("Enter your bid amount (KES):");
+                if (amount && !isNaN(amount)) {
+                    try {
+                        await dataModule.createBid(errandId, {
+                            amount: parseFloat(amount),
+                            estimatedTime: "2 hours", // This should come from a form
+                            message: "I can complete this task efficiently."
+                        });
+                        alert("Bid placed successfully!");
+                    } catch (error) {
+                        alert("Failed to place bid. Please try again.");
+                    }
+                }
+            },
+            
+            async viewBids(errandId) {
+                const bids = await dataModule.getBidsForErrand(errandId);
+                
+                // Show bids in a modal
+                alert(`Found ${bids.length} bids. Implement modal view here.`);
+            },
+            
+            async acceptBidWithPayment(bidId, errandId, amount) {
+                // Show payment overlay
+                document.getElementById('payment-overlay').classList.remove('hidden');
+                
+                try {
+                    // 1. Accept the bid
+                    const paymentId = await dataModule.acceptBid(bidId, errandId);
+                    
+                    // 2. Initiate M-Pesa payment
+                    const phone = prompt("Enter your M-Pesa phone number (e.g., 07XXXXXXXX):");
+                    if (phone) {
+                        const paymentResult = await paymentModule.initiateSTKPush(phone, amount, errandId);
+                        
+                        // 3. Poll for payment confirmation
+                        this.pollPaymentStatus(paymentResult.CheckoutRequestID, paymentId);
+                    }
+                } catch (error) {
+                    document.getElementById('payment-overlay').classList.add('hidden');
+                    alert("Payment initiation failed. Please try again.");
+                }
+            },
+            
+            async pollPaymentStatus(checkoutRequestId, paymentId) {
+                const maxAttempts = 20;
+                let attempts = 0;
+                
+                const checkPayment = async () => {
+                    attempts++;
+                    try {
+                        const result = await paymentModule.verifyPayment(checkoutRequestId);
+                        
+                        if (result.ResultCode === "0") {
+                            // Payment successful
+                            document.getElementById('payment-overlay').classList.add('hidden');
+                            
+                            // Update payment status in Firestore
+                            await db.collection('payments').doc(paymentId).update({
+                                status: 'completed',
+                                mpesaReceipt: result.MpesaReceiptNumber,
+                                completedAt: firebase.firestore.FieldValue.serverTimestamp()
+                            });
+                            
+                            alert("Payment successful! Funds are secured in escrow.");
+                            ui.openChat(); // Open chat with runner
+                            
+                        } else if (attempts < maxAttempts) {
+                            // Keep polling
+                            setTimeout(checkPayment, 3000);
+                        } else {
+                            // Timeout
+                            document.getElementById('payment-overlay').classList.add('hidden');
+                            alert("Payment timeout. Please check your phone and try again.");
+                        }
+                    } catch (error) {
+                        if (attempts < maxAttempts) {
+                            setTimeout(checkPayment, 3000);
+                        } else {
+                            document.getElementById('payment-overlay').classList.add('hidden');
+                            alert("Payment verification failed.");
+                        }
+                    }
+                };
+                
+                checkPayment();
+            }
+        };
+
+        // ==================== NOTIFICATION MODULE ====================
+        const notifications = {
+            show() {
+                document.getElementById('notification-panel').classList.toggle('hidden');
+            },
+            
+            hide() {
+                document.getElementById('notification-panel').classList.add('hidden');
+            },
+            
+            async loadNotifications() {
+                // Implement Firestore listener for notifications
+            }
+        };
+
+        // ==================== INITIALIZATION ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize Firebase listeners
+            auth.onAuthStateChanged((user) => {
+                if (user) {
+                    authModule.currentUser = user;
+                    authModule.showApp();
+                } else {
+                    authModule.showAuth();
+                }
+            });
+            
+            // Start with auth modal
+            authModule.showAuth();
+        });
+
+        // Make modules available globally
+        window.auth = authModule;
+        window.router = router;
+        window.ui = ui;
+        window.notifications = notifications;
+    </script>
+</body>
+</html>
