@@ -5,19 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ERRAND | On-Demand Services</title>
     
-    <!-- Firebase SDKs -->
-    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-functions-compat.js"></script>
-    
     <!-- Tailwind & Icons -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- Payment Library (For M-Pesa) -->
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -80,17 +71,17 @@
             </div>
             
             <div class="space-y-4">
-                <button onclick="auth.signIn('client')" class="w-full bg-brand-dark hover:bg-blue-900 text-white px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
+                <button id="client-login-btn" class="w-full bg-brand-dark hover:bg-blue-900 text-white px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
                     <i class="fa-solid fa-user"></i>
                     Continue as Client
                 </button>
                 
-                <button onclick="auth.signIn('runner')" class="w-full bg-white border-2 border-brand-dark text-brand-dark hover:bg-blue-50 px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
+                <button id="runner-login-btn" class="w-full bg-white border-2 border-brand-dark text-brand-dark hover:bg-blue-50 px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
                     <i class="fa-solid fa-person-running"></i>
                     Continue as Runner
                 </button>
                 
-                <button onclick="auth.signIn('admin')" class="w-full bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
+                <button id="admin-login-btn" class="w-full bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-xl font-medium flex items-center justify-center gap-3 transition">
                     <i class="fa-solid fa-shield"></i>
                     Admin Access
                 </button>
@@ -110,16 +101,16 @@
                     <span class="font-bold text-xl tracking-tight">ERRAND</span>
                 </div>
                 <div class="hidden md:flex space-x-4 bg-blue-900 p-1 rounded-lg">
-                    <button onclick="router.navigate('client')" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Client View</button>
-                    <button onclick="router.navigate('runner')" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Runner View</button>
-                    <button onclick="router.navigate('admin')" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Admin View</button>
+                    <button id="client-view-btn" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Client View</button>
+                    <button id="runner-view-btn" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Runner View</button>
+                    <button id="admin-view-btn" class="px-3 py-1 text-sm rounded-md hover:bg-blue-800 transition">Admin View</button>
                 </div>
                 <div class="flex items-center gap-4">
-                    <button onclick="notifications.show()" class="relative p-1 text-gray-300 hover:text-white">
+                    <button id="notification-btn" class="relative p-1 text-gray-300 hover:text-white">
                         <i class="fa-solid fa-bell"></i>
                         <span id="notification-badge" class="hidden absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-xs flex items-center justify-center">3</span>
                     </button>
-                    <button onclick="auth.signOut()" class="text-sm text-gray-300 hover:text-white">
+                    <button id="logout-btn" class="text-sm text-gray-300 hover:text-white">
                         <i class="fa-solid fa-right-from-bracket"></i>
                     </button>
                 </div>
@@ -131,12 +122,31 @@
         <!-- Views will be dynamically loaded here -->
     </main>
 
+    <!-- Payment Overlay -->
+    <div id="payment-overlay" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-gray-900 bg-opacity-90 backdrop-blur-sm fade-in">
+        <div class="bg-white rounded-3xl p-8 text-center max-w-sm w-full mx-4 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-green-500"></div>
+            
+            <div class="mb-6">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/1/15/M-PESA_LOGO-01.svg" alt="M-Pesa" class="h-12 mx-auto mb-4">
+                <h3 class="text-xl font-bold text-gray-900">STK Push Sent</h3>
+                <p class="text-gray-500 text-sm mt-2">Check your phone to complete payment.</p>
+            </div>
+
+            <div class="flex justify-center my-6">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-accent"></div>
+            </div>
+
+            <p class="text-xs text-gray-400">Secure Escrow Transaction</p>
+        </div>
+    </div>
+
     <!-- Notification Panel -->
     <div id="notification-panel" class="hidden fixed top-20 right-4 w-80 bg-white rounded-2xl shadow-2xl z-50 border border-gray-100">
         <div class="p-4 border-b border-gray-100">
             <div class="flex justify-between items-center">
                 <h3 class="font-bold text-gray-900">Notifications</h3>
-                <button onclick="notifications.hide()" class="text-gray-400 hover:text-gray-600">
+                <button id="close-notification-btn" class="text-gray-400 hover:text-gray-600">
                     <i class="fa-solid fa-times"></i>
                 </button>
             </div>
@@ -146,14 +156,18 @@
         </div>
     </div>
 
-    <!-- Chat panel and other modals remain similar but will be enhanced -->
-    <div id="chat-panel" class="hidden fixed inset-y-0 right-0 w-full md:w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50 flex flex-col">
-        <!-- Chat implementation -->
-    </div>
+    <!-- Firebase SDKs - Loaded in body to ensure DOM is ready -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-functions-compat.js"></script>
+    
+    <!-- Axios for API calls -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
     <script>
         // ==================== CONFIGURATION ====================
-       const firebaseConfig = {
+        const firebaseConfig = {
   apiKey: "AIzaSyDyXa3jDRhJYbpxc0xF_xcBZ-eZG7Ru5Cw",
   authDomain: "petty-cash-mng-2.firebaseapp.com",
   projectId: "petty-cash-mng-2",
@@ -162,16 +176,28 @@
   appId: "1:594339453480:web:1ea90d467a232cac68f31d"
 };
 
-        // ==================== FIREBASE INITIALIZATION ====================
+        // Initialize Firebase only after CONFIG is defined
         let db, auth, functions;
         
         try {
-            firebase.initializeApp(CONFIG.firebase);
+            const firebaseApp = firebase.initializeApp(CONFIG.firebase);
             db = firebase.firestore();
             auth = firebase.auth();
             functions = firebase.functions();
+            console.log("Firebase initialized successfully");
         } catch (error) {
             console.error("Firebase initialization error:", error);
+            // Show error to user
+            document.getElementById('auth-modal').innerHTML = `
+                <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 text-center">
+                    <div class="text-red-500 text-4xl mb-4">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-900 mb-2">Configuration Error</h2>
+                    <p class="text-gray-600 mb-4">Firebase is not properly configured. Please check your configuration.</p>
+                    <p class="text-sm text-gray-500">Error: ${error.message}</p>
+                </div>
+            `;
         }
 
         // ==================== AUTHENTICATION MODULE ====================
@@ -181,22 +207,30 @@
 
             async signIn(type) {
                 try {
-                    // For demo, we'll use anonymous auth. In production, implement:
-                    // 1. Google/Facebook OAuth
-                    // 2. Email/Password
-                    // 3. Phone auth for Kenya
+                    console.log(`Signing in as ${type}...`);
                     
+                    // For demo purposes - use anonymous auth
+                    // In production, implement proper authentication
                     const credential = await auth.signInAnonymously();
                     this.currentUser = credential.user;
                     this.userType = type;
                     
+                    console.log("User signed in:", this.currentUser.uid);
+                    
                     // Create/Update user profile in Firestore
-                    await db.collection('users').doc(this.currentUser.uid).set({
-                        uid: this.currentUser.uid,
-                        type: type,
-                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                        lastLogin: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true });
+                    if (db) {
+                        try {
+                            await db.collection('users').doc(this.currentUser.uid).set({
+                                uid: this.currentUser.uid,
+                                type: type,
+                                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                                lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+                            }, { merge: true });
+                            console.log("User profile saved to Firestore");
+                        } catch (firestoreError) {
+                            console.warn("Could not save to Firestore:", firestoreError);
+                        }
+                    }
 
                     this.showApp();
                 } catch (error) {
@@ -228,22 +262,30 @@
                 document.getElementById('app-container').classList.remove('hidden');
                 
                 // Load appropriate view based on user type
-                router.navigate(this.userType);
+                if (router && router.navigate) {
+                    router.navigate(this.userType);
+                }
             },
 
             async getCurrentUserProfile() {
-                if (!this.currentUser) return null;
+                if (!this.currentUser || !db) return null;
                 
-                const doc = await db.collection('users').doc(this.currentUser.uid).get();
-                return doc.exists ? doc.data() : null;
+                try {
+                    const doc = await db.collection('users').doc(this.currentUser.uid).get();
+                    return doc.exists ? doc.data() : null;
+                } catch (error) {
+                    console.error("Error getting user profile:", error);
+                    return null;
+                }
             }
         };
 
         // ==================== FIREBASE DATA MODULE ====================
         const dataModule = {
-            // Errands Collection
             async createErrand(errandData) {
                 try {
+                    if (!db) throw new Error("Firestore not initialized");
+                    
                     const userProfile = await authModule.getCurrentUserProfile();
                     
                     const errandRef = await db.collection('errands').add({
@@ -257,6 +299,7 @@
                         assignedRunner: null
                     });
                     
+                    console.log("Errand created with ID:", errandRef.id);
                     return errandRef.id;
                 } catch (error) {
                     console.error("Create errand error:", error);
@@ -265,24 +308,32 @@
             },
 
             async getErrands(filters = {}) {
-                let query = db.collection('errands');
+                if (!db) return [];
                 
-                // Apply filters
-                if (filters.status) {
-                    query = query.where('status', '==', filters.status);
+                try {
+                    let query = db.collection('errands');
+                    
+                    // Apply filters
+                    if (filters.status) {
+                        query = query.where('status', '==', filters.status);
+                    }
+                    
+                    if (filters.clientId) {
+                        query = query.where('clientId', '==', filters.clientId);
+                    }
+                    
+                    const snapshot = await query.orderBy('createdAt', 'desc').get();
+                    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } catch (error) {
+                    console.error("Get errands error:", error);
+                    return [];
                 }
-                
-                if (filters.clientId) {
-                    query = query.where('clientId', '==', filters.clientId);
-                }
-                
-                const snapshot = await query.orderBy('createdAt', 'desc').get();
-                return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             },
 
-            // Bids Collection
             async createBid(errandId, bidData) {
                 try {
+                    if (!db) throw new Error("Firestore not initialized");
+                    
                     const userProfile = await authModule.getCurrentUserProfile();
                     
                     const bidRef = await db.collection('bids').add({
@@ -293,6 +344,8 @@
                         status: 'pending',
                         createdAt: firebase.firestore.FieldValue.serverTimestamp()
                     });
+                    
+                    console.log("Bid created with ID:", bidRef.id);
                     
                     // Update errand with bid reference
                     await db.collection('errands').doc(errandId).update({
@@ -307,18 +360,26 @@
             },
 
             async getBidsForErrand(errandId) {
-                const snapshot = await db.collection('bids')
-                    .where('errandId', '==', errandId)
-                    .where('status', '==', 'pending')
-                    .orderBy('amount')
-                    .get();
+                if (!db) return [];
                 
-                return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                try {
+                    const snapshot = await db.collection('bids')
+                        .where('errandId', '==', errandId)
+                        .where('status', '==', 'pending')
+                        .orderBy('amount')
+                        .get();
+                    
+                    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } catch (error) {
+                    console.error("Get bids error:", error);
+                    return [];
+                }
             },
 
-            // Accept Bid and Create Payment
             async acceptBid(bidId, errandId) {
                 try {
+                    if (!db) throw new Error("Firestore not initialized");
+                    
                     // Update bid status
                     await db.collection('bids').doc(bidId).update({
                         status: 'accepted',
@@ -332,16 +393,21 @@
                         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                     });
                     
+                    // Get bid amount
+                    const bidDoc = await db.collection('bids').doc(bidId).get();
+                    const bidData = bidDoc.data();
+                    
                     // Create payment record
                     const paymentRef = await db.collection('payments').add({
                         errandId: errandId,
                         bidId: bidId,
-                        amount: (await db.collection('bids').doc(bidId).get()).data().amount,
+                        amount: bidData?.amount || 0,
                         status: 'pending_payment',
                         createdAt: firebase.firestore.FieldValue.serverTimestamp()
                     });
                     
-                    return paymentRef.id;
+                    console.log("Payment record created:", paymentRef.id);
+                    return { paymentId: paymentRef.id, amount: bidData?.amount || 0 };
                 } catch (error) {
                     console.error("Accept bid error:", error);
                     throw error;
@@ -353,7 +419,15 @@
         const paymentModule = {
             async initiateSTKPush(phoneNumber, amount, errandId) {
                 try {
-                    // Call Firebase Cloud Function for M-Pesa
+                    if (!functions) {
+                        throw new Error("Firebase Functions not initialized");
+                    }
+                    
+                    // For demo - simulate payment
+                    console.log("Simulating M-Pesa payment...");
+                    
+                    // In production, uncomment this:
+                    /*
                     const mpesaFunction = functions.httpsCallable('initiateMpesaPayment');
                     const result = await mpesaFunction({
                         phoneNumber: phoneNumber.replace(/\D/g, '').slice(-9),
@@ -363,6 +437,16 @@
                     });
                     
                     return result.data;
+                    */
+                    
+                    // Demo response
+                    return {
+                        success: true,
+                        CheckoutRequestID: "DEMO_" + Date.now(),
+                        MerchantRequestID: "DEMO_" + Date.now(),
+                        message: "STK Push simulated successfully"
+                    };
+                    
                 } catch (error) {
                     console.error("MPesa payment error:", error);
                     throw error;
@@ -371,12 +455,25 @@
 
             async verifyPayment(checkoutRequestId) {
                 try {
+                    if (!functions) {
+                        // Demo response
+                        return {
+                            ResultCode: "0",
+                            ResultDesc: "Success",
+                            MpesaReceiptNumber: "DEMO" + Date.now()
+                        };
+                    }
+                    
+                    // In production:
+                    /*
                     const verifyFunction = functions.httpsCallable('verifyMpesaPayment');
                     const result = await verifyFunction({
                         checkoutRequestId: checkoutRequestId
                     });
                     
                     return result.data;
+                    */
+                    
                 } catch (error) {
                     console.error("Payment verification error:", error);
                     throw error;
@@ -392,159 +489,274 @@
                 this.currentView = view;
                 
                 // Clear current view
-                document.getElementById('app-container').innerHTML = '';
+                const appContainer = document.getElementById('app-container');
+                if (!appContainer) return;
+                
+                appContainer.innerHTML = '<div class="flex items-center justify-center h-full"><div class="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-dark"></div></div>';
                 
                 // Load view based on user type and permissions
-                switch(view) {
-                    case 'client':
-                        await this.loadClientView();
-                        break;
-                    case 'runner':
-                        await this.loadRunnerView();
-                        break;
-                    case 'admin':
-                        await this.loadAdminView();
-                        break;
-                    default:
-                        await this.loadClientView();
-                }
+                setTimeout(async () => {
+                    switch(view) {
+                        case 'client':
+                            await this.loadClientView();
+                            break;
+                        case 'runner':
+                            await this.loadRunnerView();
+                            break;
+                        case 'admin':
+                            await this.loadAdminView();
+                            break;
+                        default:
+                            await this.loadClientView();
+                    }
+                }, 500);
             },
             
             async loadClientView() {
-                const errands = await dataModule.getErrands({ 
-                    clientId: authModule.currentUser.uid 
-                });
+                const appContainer = document.getElementById('app-container');
+                if (!appContainer) return;
                 
-                const viewHTML = `
-                    <section class="fade-in max-w-7xl mx-auto space-y-6">
-                        <header class="flex justify-between items-end">
-                            <div>
-                                <h1 class="text-2xl font-bold text-gray-900">Good Morning, User</h1>
-                                <p class="text-gray-500">Need something done today?</p>
-                            </div>
-                            <button onclick="ui.openErrandModal()" class="bg-brand-dark hover:bg-blue-900 text-white px-6 py-3 rounded-2xl shadow-lg flex items-center gap-2 transition transform hover:scale-105">
-                                <i class="fa-solid fa-plus"></i> Post Errand
-                            </button>
-                        </header>
-                        
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                                <div class="text-gray-500 text-sm font-medium">Active Errands</div>
-                                <div class="text-3xl font-bold text-brand-dark mt-2">
-                                    ${errands.filter(e => e.status === 'in_progress').length}
+                try {
+                    const errands = await dataModule.getErrands({ 
+                        clientId: authModule.currentUser.uid 
+                    });
+                    
+                    const viewHTML = `
+                        <section class="fade-in max-w-7xl mx-auto space-y-6">
+                            <header class="flex justify-between items-end">
+                                <div>
+                                    <h1 class="text-2xl font-bold text-gray-900">Good Morning, User</h1>
+                                    <p class="text-gray-500">Need something done today?</p>
                                 </div>
-                            </div>
-                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                                <div class="text-gray-500 text-sm font-medium">Pending Bids</div>
-                                <div class="text-3xl font-bold text-brand-accent mt-2" id="pending-bids-count">
-                                    Loading...
+                                <button id="post-errand-btn" class="bg-brand-dark hover:bg-blue-900 text-white px-6 py-3 rounded-2xl shadow-lg flex items-center gap-2 transition transform hover:scale-105">
+                                    <i class="fa-solid fa-plus"></i> Post Errand
+                                </button>
+                            </header>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <div class="text-gray-500 text-sm font-medium">Active Errands</div>
+                                    <div class="text-3xl font-bold text-brand-dark mt-2">
+                                        ${errands.filter(e => e.status === 'in_progress').length}
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                                <div class="text-gray-500 text-sm font-medium">Total Spent</div>
-                                <div class="text-3xl font-bold text-gray-900 mt-2" id="total-spent">
-                                    Loading...
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <div class="text-gray-500 text-sm font-medium">Pending Bids</div>
+                                    <div class="text-3xl font-bold text-brand-accent mt-2">
+                                        ${errands.reduce((sum, e) => sum + (e.bids?.length || 0), 0)}
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
-                        
-                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            <div class="lg:col-span-2 space-y-4">
-                                <h2 class="text-lg font-semibold text-gray-800">Your Errands</h2>
-                                <div id="client-errand-list" class="space-y-4">
-                                    ${errands.map(errand => `
-                                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                                            <div class="flex justify-between items-start">
-                                                <div>
-                                                    <h3 class="font-bold text-gray-800">${errand.title}</h3>
-                                                    <p class="text-sm text-gray-500">${errand.description || 'No description'}</p>
-                                                    <p class="text-xs text-gray-400 mt-2">
-                                                        <i class="fa-solid fa-location-dot"></i> ${errand.location}
-                                                        • KES ${errand.budget}
-                                                        • ${errand.category}
-                                                    </p>
-                                                </div>
-                                                <span class="px-3 py-1 rounded-full text-xs font-medium ${this.getStatusColor(errand.status)}">
-                                                    ${errand.status}
-                                                </span>
-                                            </div>
-                                            <div class="mt-4 flex justify-end space-x-2">
-                                                ${errand.status === 'pending' ? `
-                                                    <button onclick="ui.viewBids('${errand.id}')" class="text-sm text-brand-dark hover:underline">
-                                                        View Bids (${errand.bids?.length || 0})
-                                                    </button>
-                                                ` : ''}
-                                                ${errand.status === 'in_progress' ? `
-                                                    <button onclick="ui.openChat('${errand.assignedRunner}')" class="text-sm bg-brand-accent text-white px-4 py-2 rounded-lg">
-                                                        Chat with Runner
-                                                    </button>
-                                                ` : ''}
-                                            </div>
-                                        </div>
-                                    `).join('')}
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <div class="text-gray-500 text-sm font-medium">Total Spent</div>
+                                    <div class="text-3xl font-bold text-gray-900 mt-2">
+                                        KES ${errands.filter(e => e.status === 'completed').reduce((sum, e) => sum + (e.budget || 0), 0)}
+                                    </div>
                                 </div>
                             </div>
                             
-                            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-fit">
-                                <h2 class="text-lg font-semibold text-gray-800 mb-4">Recent Activity</h2>
-                                <div id="client-activity">
-                                    <!-- Activity will be loaded dynamically -->
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                <div class="lg:col-span-2 space-y-4">
+                                    <h2 class="text-lg font-semibold text-gray-800">Your Errands</h2>
+                                    <div id="client-errand-list" class="space-y-4">
+                                        ${errands.length > 0 ? errands.map(errand => `
+                                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                                                <div class="flex justify-between items-start">
+                                                    <div>
+                                                        <h3 class="font-bold text-gray-800">${errand.title || 'Untitled Errand'}</h3>
+                                                        <p class="text-sm text-gray-500">${errand.description || 'No description'}</p>
+                                                        <p class="text-xs text-gray-400 mt-2">
+                                                            <i class="fa-solid fa-location-dot"></i> ${errand.location || 'No location'}
+                                                            • KES ${errand.budget || '0'}
+                                                            • ${errand.category || 'General'}
+                                                        </p>
+                                                    </div>
+                                                    <span class="px-3 py-1 rounded-full text-xs font-medium ${this.getStatusColor(errand.status)}">
+                                                        ${errand.status || 'pending'}
+                                                    </span>
+                                                </div>
+                                                <div class="mt-4 flex justify-end space-x-2">
+                                                    ${errand.status === 'pending' ? `
+                                                        <button onclick="ui.viewBids('${errand.id}')" class="text-sm text-brand-dark hover:underline">
+                                                            View Bids (${errand.bids?.length || 0})
+                                                        </button>
+                                                    ` : ''}
+                                                    ${errand.status === 'in_progress' ? `
+                                                        <button onclick="ui.openChat('${errand.assignedRunner}')" class="text-sm bg-brand-accent text-white px-4 py-2 rounded-lg">
+                                                            Chat with Runner
+                                                        </button>
+                                                    ` : ''}
+                                                </div>
+                                            </div>
+                                        `).join('') : `
+                                            <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center">
+                                                <i class="fa-solid fa-tasks text-4xl text-gray-300 mb-4"></i>
+                                                <h3 class="text-lg font-medium text-gray-700">No errands yet</h3>
+                                                <p class="text-gray-500 mt-2">Post your first errand to get started!</p>
+                                            </div>
+                                        `}
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 h-fit">
+                                    <h2 class="text-lg font-semibold text-gray-800 mb-4">Quick Actions</h2>
+                                    <div class="space-y-3">
+                                        <button id="create-errand-btn" class="w-full bg-brand-accent hover:bg-green-600 text-white px-4 py-3 rounded-xl font-medium text-center">
+                                            <i class="fa-solid fa-plus mr-2"></i> Post New Errand
+                                        </button>
+                                        <button class="w-full bg-white border border-brand-dark text-brand-dark hover:bg-blue-50 px-4 py-3 rounded-xl font-medium text-center">
+                                            <i class="fa-solid fa-history mr-2"></i> View History
+                                        </button>
+                                        <button class="w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-3 rounded-xl font-medium text-center">
+                                            <i class="fa-solid fa-gear mr-2"></i> Settings
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
+                        </section>
+                    `;
+                    
+                    appContainer.innerHTML = viewHTML;
+                    
+                    // Add event listeners
+                    document.getElementById('post-errand-btn')?.addEventListener('click', () => ui.openErrandModal());
+                    document.getElementById('create-errand-btn')?.addEventListener('click', () => ui.openErrandModal());
+                    
+                } catch (error) {
+                    console.error("Error loading client view:", error);
+                    appContainer.innerHTML = `
+                        <div class="flex items-center justify-center h-full">
+                            <div class="text-center">
+                                <i class="fa-solid fa-exclamation-triangle text-4xl text-red-500 mb-4"></i>
+                                <h2 class="text-xl font-bold text-gray-900">Error Loading Data</h2>
+                                <p class="text-gray-600 mt-2">Please try again later</p>
+                            </div>
                         </div>
-                    </section>
-                `;
-                
-                document.getElementById('app-container').innerHTML = viewHTML;
-                await this.loadClientStats();
+                    `;
+                }
             },
             
             async loadRunnerView() {
-                const errands = await dataModule.getErrands({ status: 'pending' });
+                const appContainer = document.getElementById('app-container');
+                if (!appContainer) return;
                 
-                const viewHTML = `
-                    <section class="fade-in max-w-5xl mx-auto space-y-6">
-                        <header class="flex justify-between items-center">
-                            <div>
-                                <h1 class="text-2xl font-bold text-gray-900">Runner Portal</h1>
-                                <p class="text-gray-500">Find jobs near Nairobi, Kenya</p>
-                            </div>
-                            <div class="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium">
-                                Status: <span class="font-bold">Online</span>
-                            </div>
-                        </header>
-                        
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            ${errands.map(errand => `
-                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                                    <div class="flex justify-between items-start mb-4">
-                                        <span class="bg-blue-100 text-brand-dark px-2 py-1 rounded text-xs font-semibold">
-                                            ${errand.category}
-                                        </span>
-                                        <span class="text-gray-400 text-xs">2km away</span>
-                                    </div>
-                                    <h3 class="text-xl font-bold text-gray-900 mb-2">${errand.title}</h3>
-                                    <p class="text-gray-500 text-sm mb-4">${errand.description?.substring(0, 100)}...</p>
-                                    
-                                    <div class="border-t border-gray-100 pt-4">
-                                        <div class="flex justify-between items-center">
-                                            <div>
-                                                <p class="text-xs text-gray-400">Budget</p>
-                                                <p class="text-lg font-bold text-brand-dark">KES ${errand.budget}</p>
+                try {
+                    const errands = await dataModule.getErrands({ status: 'pending' });
+                    
+                    const viewHTML = `
+                        <section class="fade-in max-w-5xl mx-auto space-y-6">
+                            <header class="flex justify-between items-center">
+                                <div>
+                                    <h1 class="text-2xl font-bold text-gray-900">Runner Portal</h1>
+                                    <p class="text-gray-500">Find jobs near Nairobi, Kenya</p>
+                                </div>
+                                <div class="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-medium">
+                                    Status: <span class="font-bold">Online</span>
+                                </div>
+                            </header>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                ${errands.length > 0 ? errands.map(errand => `
+                                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                        <div class="flex justify-between items-start mb-4">
+                                            <span class="bg-blue-100 text-brand-dark px-2 py-1 rounded text-xs font-semibold">
+                                                ${errand.category || 'General'}
+                                            </span>
+                                            <span class="text-gray-400 text-xs">2km away</span>
+                                        </div>
+                                        <h3 class="text-xl font-bold text-gray-900 mb-2">${errand.title || 'Untitled Errand'}</h3>
+                                        <p class="text-gray-500 text-sm mb-4">${(errand.description || 'No description').substring(0, 100)}...</p>
+                                        
+                                        <div class="border-t border-gray-100 pt-4">
+                                            <div class="flex justify-between items-center">
+                                                <div>
+                                                    <p class="text-xs text-gray-400">Budget</p>
+                                                    <p class="text-lg font-bold text-brand-dark">KES ${errand.budget || '0'}</p>
+                                                </div>
+                                                <button onclick="ui.bidOnErrand('${errand.id}')" 
+                                                        class="bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-900">
+                                                    Place Bid
+                                                </button>
                                             </div>
-                                            <button onclick="ui.bidOnErrand('${errand.id}')" 
-                                                    class="bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-900">
-                                                Place Bid
-                                            </button>
                                         </div>
                                     </div>
+                                `).join('') : `
+                                    <div class="col-span-3 bg-white p-8 rounded-2xl shadow-sm border border-gray-100 text-center">
+                                        <i class="fa-solid fa-search text-4xl text-gray-300 mb-4"></i>
+                                        <h3 class="text-lg font-medium text-gray-700">No available errands</h3>
+                                        <p class="text-gray-500 mt-2">Check back later for new errands</p>
+                                    </div>
+                                `}
+                            </div>
+                        </section>
+                    `;
+                    
+                    appContainer.innerHTML = viewHTML;
+                } catch (error) {
+                    console.error("Error loading runner view:", error);
+                    appContainer.innerHTML = `
+                        <div class="flex items-center justify-center h-full">
+                            <div class="text-center">
+                                <i class="fa-solid fa-exclamation-triangle text-4xl text-red-500 mb-4"></i>
+                                <h2 class="text-xl font-bold text-gray-900">Error Loading Data</h2>
+                                <p class="text-gray-600 mt-2">Please try again later</p>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            
+            async loadAdminView() {
+                const appContainer = document.getElementById('app-container');
+                if (!appContainer) return;
+                
+                const viewHTML = `
+                    <section class="fade-in max-w-7xl mx-auto space-y-6">
+                        <h1 class="text-2xl font-bold text-gray-900">Admin Overview</h1>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                            <div class="bg-brand-dark text-white p-6 rounded-2xl shadow-lg">
+                                <div class="text-blue-200 text-sm">Total Revenue (20%)</div>
+                                <div class="text-3xl font-bold mt-2">KES 45,200</div>
+                            </div>
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                <div class="text-gray-500 text-sm">Active Errands</div>
+                                <div class="text-3xl font-bold text-gray-900 mt-2">142</div>
+                            </div>
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                <div class="text-gray-500 text-sm">Disputes</div>
+                                <div class="text-3xl font-bold text-red-500 mt-2">3</div>
+                            </div>
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                <div class="text-gray-500 text-sm">Pending KYC</div>
+                                <div class="text-3xl font-bold text-orange-500 mt-2">12</div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                            <div class="p-6 border-b border-gray-100">
+                                <h2 class="text-lg font-semibold text-gray-800">Admin Tools</h2>
+                            </div>
+                            <div class="p-6">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <button class="bg-blue-50 text-brand-dark p-4 rounded-xl hover:bg-blue-100">
+                                        <i class="fa-solid fa-users text-xl mb-2"></i>
+                                        <div class="font-medium">User Management</div>
+                                    </button>
+                                    <button class="bg-green-50 text-green-700 p-4 rounded-xl hover:bg-green-100">
+                                        <i class="fa-solid fa-chart-line text-xl mb-2"></i>
+                                        <div class="font-medium">Analytics</div>
+                                    </button>
+                                    <button class="bg-red-50 text-red-700 p-4 rounded-xl hover:bg-red-100">
+                                        <i class="fa-solid fa-flag text-xl mb-2"></i>
+                                        <div class="font-medium">Disputes</div>
+                                    </button>
                                 </div>
-                            `).join('')}
+                            </div>
                         </div>
                     </section>
                 `;
                 
-                document.getElementById('app-container').innerHTML = viewHTML;
+                appContainer.innerHTML = viewHTML;
             },
             
             getStatusColor(status) {
@@ -555,17 +767,14 @@
                     'cancelled': 'bg-red-100 text-red-700'
                 };
                 return colors[status] || 'bg-gray-100 text-gray-700';
-            },
-            
-            async loadClientStats() {
-                // Implement stats loading logic
             }
         };
 
         // ==================== UI MODULE ====================
         const ui = {
             async openErrandModal() {
-                // Implement errand modal
+                alert("Errand posting functionality coming soon!");
+                // Implement modal for posting errands
             },
             
             async bidOnErrand(errandId) {
@@ -574,7 +783,7 @@
                     try {
                         await dataModule.createBid(errandId, {
                             amount: parseFloat(amount),
-                            estimatedTime: "2 hours", // This should come from a form
+                            estimatedTime: "2 hours",
                             message: "I can complete this task efficiently."
                         });
                         alert("Bid placed successfully!");
@@ -587,8 +796,25 @@
             async viewBids(errandId) {
                 const bids = await dataModule.getBidsForErrand(errandId);
                 
-                // Show bids in a modal
-                alert(`Found ${bids.length} bids. Implement modal view here.`);
+                if (bids.length === 0) {
+                    alert("No bids yet for this errand.");
+                    return;
+                }
+                
+                let bidsText = "Bids for this errand:\n\n";
+                bids.forEach((bid, index) => {
+                    bidsText += `${index + 1}. ${bid.runnerName}: KES ${bid.amount}\n`;
+                });
+                
+                const selected = prompt(bidsText + "\nEnter bid number to accept:");
+                const bidIndex = parseInt(selected) - 1;
+                
+                if (bidIndex >= 0 && bidIndex < bids.length) {
+                    const confirmAccept = confirm(`Accept ${bids[bidIndex].runnerName}'s bid of KES ${bids[bidIndex].amount}?`);
+                    if (confirmAccept) {
+                        await ui.acceptBidWithPayment(bids[bidIndex].id, errandId, bids[bidIndex].amount);
+                    }
+                }
             },
             
             async acceptBidWithPayment(bidId, errandId, amount) {
@@ -597,64 +823,41 @@
                 
                 try {
                     // 1. Accept the bid
-                    const paymentId = await dataModule.acceptBid(bidId, errandId);
+                    const result = await dataModule.acceptBid(bidId, errandId);
                     
                     // 2. Initiate M-Pesa payment
-                    const phone = prompt("Enter your M-Pesa phone number (e.g., 07XXXXXXXX):");
-                    if (phone) {
-                        const paymentResult = await paymentModule.initiateSTKPush(phone, amount, errandId);
-                        
-                        // 3. Poll for payment confirmation
-                        this.pollPaymentStatus(paymentResult.CheckoutRequestID, paymentId);
-                    }
+                    setTimeout(async () => {
+                        const phone = prompt("Enter your M-Pesa phone number (e.g., 07XXXXXXXX):");
+                        if (phone) {
+                            try {
+                                const paymentResult = await paymentModule.initiateSTKPush(phone, amount, errandId);
+                                
+                                alert(`STK Push sent to ${phone}. Please check your phone.`);
+                                
+                                // Simulate payment completion
+                                setTimeout(() => {
+                                    document.getElementById('payment-overlay').classList.add('hidden');
+                                    alert("Payment successful! Funds are secured in escrow.");
+                                    // Open chat would go here
+                                }, 3000);
+                                
+                            } catch (paymentError) {
+                                document.getElementById('payment-overlay').classList.add('hidden');
+                                alert("Payment initiation failed. Please try again.");
+                            }
+                        } else {
+                            document.getElementById('payment-overlay').classList.add('hidden');
+                        }
+                    }, 1000);
+                    
                 } catch (error) {
                     document.getElementById('payment-overlay').classList.add('hidden');
-                    alert("Payment initiation failed. Please try again.");
+                    alert("Failed to accept bid. Please try again.");
                 }
             },
             
-            async pollPaymentStatus(checkoutRequestId, paymentId) {
-                const maxAttempts = 20;
-                let attempts = 0;
-                
-                const checkPayment = async () => {
-                    attempts++;
-                    try {
-                        const result = await paymentModule.verifyPayment(checkoutRequestId);
-                        
-                        if (result.ResultCode === "0") {
-                            // Payment successful
-                            document.getElementById('payment-overlay').classList.add('hidden');
-                            
-                            // Update payment status in Firestore
-                            await db.collection('payments').doc(paymentId).update({
-                                status: 'completed',
-                                mpesaReceipt: result.MpesaReceiptNumber,
-                                completedAt: firebase.firestore.FieldValue.serverTimestamp()
-                            });
-                            
-                            alert("Payment successful! Funds are secured in escrow.");
-                            ui.openChat(); // Open chat with runner
-                            
-                        } else if (attempts < maxAttempts) {
-                            // Keep polling
-                            setTimeout(checkPayment, 3000);
-                        } else {
-                            // Timeout
-                            document.getElementById('payment-overlay').classList.add('hidden');
-                            alert("Payment timeout. Please check your phone and try again.");
-                        }
-                    } catch (error) {
-                        if (attempts < maxAttempts) {
-                            setTimeout(checkPayment, 3000);
-                        } else {
-                            document.getElementById('payment-overlay').classList.add('hidden');
-                            alert("Payment verification failed.");
-                        }
-                    }
-                };
-                
-                checkPayment();
+            openChat() {
+                alert("Chat functionality coming soon!");
             }
         };
 
@@ -666,34 +869,71 @@
             
             hide() {
                 document.getElementById('notification-panel').classList.add('hidden');
-            },
-            
-            async loadNotifications() {
-                // Implement Firestore listener for notifications
             }
         };
 
+        // ==================== EVENT LISTENER SETUP ====================
+        function setupEventListeners() {
+            // Auth buttons
+            document.getElementById('client-login-btn')?.addEventListener('click', () => authModule.signIn('client'));
+            document.getElementById('runner-login-btn')?.addEventListener('click', () => authModule.signIn('runner'));
+            document.getElementById('admin-login-btn')?.addEventListener('click', () => authModule.signIn('admin'));
+            
+            // Navigation buttons
+            document.getElementById('client-view-btn')?.addEventListener('click', () => router.navigate('client'));
+            document.getElementById('runner-view-btn')?.addEventListener('click', () => router.navigate('runner'));
+            document.getElementById('admin-view-btn')?.addEventListener('click', () => router.navigate('admin'));
+            
+            // Notification buttons
+            document.getElementById('notification-btn')?.addEventListener('click', () => notifications.show());
+            document.getElementById('close-notification-btn')?.addEventListener('click', () => notifications.hide());
+            
+            // Logout button
+            document.getElementById('logout-btn')?.addEventListener('click', () => authModule.signOut());
+        }
+
         // ==================== INITIALIZATION ====================
         document.addEventListener('DOMContentLoaded', () => {
-            // Initialize Firebase listeners
-            auth.onAuthStateChanged((user) => {
-                if (user) {
-                    authModule.currentUser = user;
-                    authModule.showApp();
-                } else {
-                    authModule.showAuth();
-                }
-            });
+            console.log("DOM loaded, initializing app...");
             
-            // Start with auth modal
-            authModule.showAuth();
+            // Setup event listeners
+            setupEventListeners();
+            
+            // Set up auth state listener
+            if (auth) {
+                auth.onAuthStateChanged((user) => {
+                    console.log("Auth state changed:", user ? "User logged in" : "No user");
+                    if (user) {
+                        authModule.currentUser = user;
+                        // Try to get user type from Firestore
+                        authModule.getCurrentUserProfile().then(profile => {
+                            if (profile && profile.type) {
+                                authModule.userType = profile.type;
+                                authModule.showApp();
+                            } else {
+                                // No profile yet, show auth
+                                authModule.showAuth();
+                            }
+                        }).catch(() => {
+                            authModule.showAuth();
+                        });
+                    } else {
+                        authModule.showAuth();
+                    }
+                });
+            } else {
+                console.error("Firebase auth not available");
+                // Show auth modal anyway for demo
+                authModule.showAuth();
+            }
         });
 
         // Make modules available globally
-        window.auth = authModule;
+        window.authModule = authModule;
         window.router = router;
         window.ui = ui;
         window.notifications = notifications;
+        window.dataModule = dataModule;
     </script>
 </body>
 </html>
