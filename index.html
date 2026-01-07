@@ -167,14 +167,22 @@
 
     <script>
         // ==================== CONFIGURATION ====================
-        const firebaseConfig = {
-  apiKey: "AIzaSyDyXa3jDRhJYbpxc0xF_xcBZ-eZG7Ru5Cw",
-  authDomain: "petty-cash-mng-2.firebaseapp.com",
-  projectId: "petty-cash-mng-2",
-  storageBucket: "petty-cash-mng-2.firebasestorage.app",
-  messagingSenderId: "594339453480",
-  appId: "1:594339453480:web:1ea90d467a232cac68f31d"
-};
+        const CONFIG = {
+            firebase: {
+                apiKey: "AIzaSyDyXa3jDRhJYbpxc0xF_xcBZ-eZG7Ru5Cw",
+                authDomain: "petty-cash-mng-2.firebaseapp.com",
+                projectId: "petty-cash-mng-2",
+                storageBucket: "petty-cash-mng-2.firebasestorage.app",
+                messagingSenderId: "594339453480",
+                appId: "1:594339453480:web:1ea90d467a232cac68f31d"
+            },
+            mpesa: {
+                baseUrl: "https://us-central1-petty-cash-mng-2.cloudfunctions.net",
+                businessShortCode: "174379",
+                passkey: "your_passkey",
+                transactionType: "CustomerPayBillOnline"
+            }
+        };
 
         // Initialize Firebase only after CONFIG is defined
         let db, auth, functions;
@@ -209,8 +217,12 @@
                 try {
                     console.log(`Signing in as ${type}...`);
                     
+                    if (!auth) {
+                        alert("Firebase auth is not available. Please check your configuration.");
+                        return;
+                    }
+                    
                     // For demo purposes - use anonymous auth
-                    // In production, implement proper authentication
                     const credential = await auth.signInAnonymously();
                     this.currentUser = credential.user;
                     this.userType = type;
@@ -773,8 +785,101 @@
         // ==================== UI MODULE ====================
         const ui = {
             async openErrandModal() {
-                alert("Errand posting functionality coming soon!");
-                // Implement modal for posting errands
+                // Create a modal for posting errands
+                const modalHTML = `
+                    <div class="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900 bg-opacity-90 fade-in">
+                        <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4">
+                            <h2 class="text-2xl font-bold text-gray-900 mb-6">Post New Errand</h2>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                                    <input id="errand-title" type="text" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:border-brand-dark" placeholder="What needs to be done?">
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                                    <textarea id="errand-description" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:border-brand-dark" rows="3" placeholder="Describe the task in detail..."></textarea>
+                                </div>
+                                
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Budget (KES)</label>
+                                        <input id="errand-budget" type="number" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:border-brand-dark" placeholder="1000">
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                                        <select id="errand-category" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:border-brand-dark">
+                                            <option value="delivery">Delivery</option>
+                                            <option value="shopping">Shopping</option>
+                                            <option value="repair">Repair</option>
+                                            <option value="cleaning">Cleaning</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                                    <input id="errand-location" type="text" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:border-brand-dark" placeholder="Nairobi, Kenya">
+                                </div>
+                            </div>
+                            
+                            <div class="mt-8 flex justify-end space-x-4">
+                                <button id="cancel-errand-btn" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                                    Cancel
+                                </button>
+                                <button id="submit-errand-btn" class="px-6 py-2 bg-brand-dark text-white rounded-lg hover:bg-blue-900">
+                                    Post Errand
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Create and append modal
+                const modalContainer = document.createElement('div');
+                modalContainer.innerHTML = modalHTML;
+                document.body.appendChild(modalContainer);
+                
+                // Add event listeners
+                document.getElementById('cancel-errand-btn').addEventListener('click', () => {
+                    document.body.removeChild(modalContainer);
+                });
+                
+                document.getElementById('submit-errand-btn').addEventListener('click', async () => {
+                    const title = document.getElementById('errand-title').value;
+                    const description = document.getElementById('errand-description').value;
+                    const budget = document.getElementById('errand-budget').value;
+                    const category = document.getElementById('errand-category').value;
+                    const location = document.getElementById('errand-location').value;
+                    
+                    if (!title || !budget) {
+                        alert("Please fill in at least the title and budget fields.");
+                        return;
+                    }
+                    
+                    try {
+                        await dataModule.createErrand({
+                            title: title,
+                            description: description,
+                            budget: parseFloat(budget),
+                            category: category,
+                            location: location
+                        });
+                        
+                        alert("Errand posted successfully!");
+                        document.body.removeChild(modalContainer);
+                        
+                        // Refresh the view
+                        if (router.currentView) {
+                            router.navigate(router.currentView);
+                        }
+                    } catch (error) {
+                        alert("Failed to post errand. Please try again.");
+                    }
+                });
             },
             
             async bidOnErrand(errandId) {
@@ -934,6 +1039,7 @@
         window.ui = ui;
         window.notifications = notifications;
         window.dataModule = dataModule;
+        window.paymentModule = paymentModule;
     </script>
 </body>
 </html>
